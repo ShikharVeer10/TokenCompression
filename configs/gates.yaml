@@ -1,0 +1,36 @@
+# Pre-registered acceptance gates (Step 4)
+# Evaluate BEFORE finalizing paper claims. Failing methods/budgets MUST be reported as failing.
+
+gates:
+  relative_task_score_at_50pct:
+    description: "Compressed task score / full-prompt task score at 50% prompt budget"
+    min_ratio: 0.95
+    applies_to: ["stage1_50", "combined_50"]
+
+  budget_compliance:
+    description: "Achieved compressed token ratio must match target ratio within tolerance"
+    max_abs_error: 0.02
+
+  deduplication:
+    description: "Within-context repeated sentence rate must stay below threshold"
+    max_within_context_repeat_rate: 0.01
+
+  eviction_triggered:
+    description: "Every 'compressed' Stage-2 row must actually evict > 0 tokens"
+    min_evicted_tokens: 1
+
+  snapkv_reference_overlap:
+    description: "SnapKV selected index overlap with official reference on same prompt"
+    min_overlap: 0.99
+
+  bayes_kv_gamma_zero_identity:
+    description: "Bayes-KV at gamma=0.0 must match SnapKV selected indices bitwise"
+    exact_match: true
+
+  provenance:
+    description: "Every result row must carry full provenance and code_path=gpu_real"
+    required_code_path: "gpu_real"
+
+  warmup_discarded:
+    description: "Number of discarded warm-up requests per method before timing"
+    min_warmup_runs: 3
