@@ -6,3 +6,5 @@ __pycache__/
 .ipynb_checkpoints/
 # Root-level data only: a bare "data/" also hid src/tcc/data.
 /data/
+# Private local copies
+/archive/local_backup/
