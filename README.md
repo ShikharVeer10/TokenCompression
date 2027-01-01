@@ -15,8 +15,12 @@ The KV budget is the number of prompt entries kept. Generated tokens are reporte
 ## Run
 GPU: open `archive/Token_Compression_Capstone_Master_Colab_FIXED.ipynb` in Colab and run it in order.
 
-The full CPU test suite is in git history (`git checkout b0f0027 -- tests`); the notebook runs the main checks.
+CPU tests (the notebook also runs the main checks):
+```
+pip install -e ".[test]"
+pytest
+```
 Result rows are only written on a CUDA GPU from a clean commit.
 
 ## Layout
-`src/tcc` code, `scripts` entry points, `configs` run settings, `archive` the Colab notebook.
+`src/tcc` code, `scripts` entry points, `configs` run settings, `tests` checks, `archive` the Colab notebook.
