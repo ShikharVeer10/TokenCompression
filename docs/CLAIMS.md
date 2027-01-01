@@ -1,6 +1,6 @@
 # Claims and evidence
 
-There are no experimental results yet. Every quality, latency and memory claim is **PENDING**.
+The only experimental result is the 60-example pilot (`docs/PILOT_RESULTS.md`). Full experiments are **PENDING**.
 
 | Claim | Evidence | Status |
 |---|---|---|
@@ -11,7 +11,8 @@ There are no experimental results yet. Every quality, latency and memory claim i
 | Reference answers cannot affect inference | `tests/test_pipeline.py` | Passes on CPU |
 | Scorer equals official LongBench QA F1 and ROUGE-L | `tests/test_eval.py` | Passes |
 | The uncompressed baseline works | `scripts/diagnose_baseline.py` | Works on 3 demo prompts and 6 LongBench examples; larger run PENDING |
-| Coupling preserves answers better than decoupled stages at equal KV budget | `docs/PILOT.md`, not run | PENDING GPU |
+| Coupling preserves answers better than decoupled stages at equal KV budget | `docs/PILOT_RESULTS.md` | Not supported: the pilot's pre-set rule gave STOP |
+| ECA-HC is a new method | `docs/NOVELTY.md` | No: close published methods exist |
 | Any latency or memory benefit | not run | PENDING GPU |
 
 Known limits: eviction happens after prefill, so it does not lower peak prefill memory. Bayes-KV is a
