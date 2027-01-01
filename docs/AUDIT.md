@@ -32,7 +32,7 @@ Numbers marked [S] were printed by `scripts/audit_repro.py` at commit `743d5e7`;
 | fp16 | SDPA | correct loop, stops at EOS | 0.643 / 0.765 / 0.791 |
 | fp32 | SDPA | same three texts as fp16 SDPA | 0.643 / 0.765 / 0.791 |
 
-- bf16 with SDPA also answers these three correctly, but on a T4 it took about 9 s to the first token, and a HotpotQA example (11,685 context tokens) ran out of memory in all five conditions. PyTorch's memory-efficient attention accepts only fp16 and fp32 on GPUs older than sm80 (`sdp_utils.cpp`, v2.14.1); a T4 is sm75. Whether fp16 fits that example is PENDING.
+- bf16 with SDPA also answers these three correctly, but on a T4 it took about 9 s to the first token, and a HotpotQA example (11,685 context tokens) ran out of memory in all five conditions. PyTorch's memory-efficient attention accepts only fp16 and fp32 on GPUs older than sm80 (`sdp_utils.cpp`, v2.14.1); a T4 is sm75. With fp16 and SDPA the same example completes (F1 1.0); so do the first two examples of each QA task, 6 of 6, with our loop equal to `model.generate()` each time (Colab T4, 2027-01-02).
 - So fp16 with eager attention is broken, and fp16 with SDPA is not. The old notebook used fp16 with eager attention, no finite check and an older transformers version. That exact version was not rerun, so this is the likely cause, not a full reproduction.
 - Checked on three prompts of about 1,200 tokens only. Longer prompts are checked by the pilot; the loop raises on non-finite logits.
 
@@ -85,6 +85,6 @@ Numbers marked [S] were printed by `scripts/audit_repro.py` at commit `743d5e7`;
 - LongBench counts match the specification: 200 / 200 / 150 / 200 [S].
 
 ## Not proven
-- B6 on the old library versions, and the baseline on full LongBench prompts.
+- B6 on the old library versions, and the baseline beyond 6 LongBench examples.
 - P1 overlap on real model attention (only synthetic tensors were used).
 - Any quality, latency or memory claim on a GPU.

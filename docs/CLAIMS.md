@@ -10,7 +10,7 @@ There are no experimental results yet. Every quality, latency and memory claim i
 | Gamma 0 equals SnapKV; budget is never exceeded; positions are correct after eviction | `tests/test_generate.py` | Passes on CPU, tiny models |
 | Reference answers cannot affect inference | `tests/test_pipeline.py` | Passes on CPU |
 | Scorer equals official LongBench QA F1 and ROUGE-L | `tests/test_eval.py` | Passes |
-| The uncompressed baseline works | `scripts/diagnose_baseline.py` | Works on 3 demo prompts; LongBench PENDING |
+| The uncompressed baseline works | `scripts/diagnose_baseline.py` | Works on 3 demo prompts and 6 LongBench examples; larger run PENDING |
 | Coupling preserves answers better than decoupled stages at equal KV budget | `docs/PILOT.md`, not run | PENDING GPU |
 | Any latency or memory benefit | not run | PENDING GPU |
 
