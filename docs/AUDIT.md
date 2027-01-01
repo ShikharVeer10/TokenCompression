@@ -32,6 +32,7 @@ Numbers marked [S] were printed by `scripts/audit_repro.py` at commit `743d5e7`;
 | fp16 | SDPA | correct loop, stops at EOS | 0.643 / 0.765 / 0.791 |
 | fp32 | SDPA | same three texts as fp16 SDPA | 0.643 / 0.765 / 0.791 |
 
+- bf16 with SDPA also answers these three correctly, but on a T4 it took about 9 s to the first token, and a HotpotQA example (11,685 context tokens) ran out of memory in all five conditions. PyTorch's memory-efficient attention accepts only fp16 and fp32 on GPUs older than sm80 (`sdp_utils.cpp`, v2.14.1); a T4 is sm75. Whether fp16 fits that example is PENDING.
 - So fp16 with eager attention is broken, and fp16 with SDPA is not. The old notebook used fp16 with eager attention, no finite check and an older transformers version. That exact version was not rerun, so this is the likely cause, not a full reproduction.
 - Checked on three prompts of about 1,200 tokens only. Longer prompts are checked by the pilot; the loop raises on non-finite logits.
 

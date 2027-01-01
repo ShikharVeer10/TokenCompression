@@ -70,8 +70,10 @@ out = ROOT / "results/diagnostics/b6.jsonl"
 for ds, name, ids, new, f1 in jobs:
     x = torch.tensor([ids], device=model.device)
     row = {**prov, "attn": a.attn, "dataset": ds, "example_id": name, "prompt_tokens": len(ids), "eos_ids": eos}
+    torch.cuda.reset_peak_memory_stats()
     try:
         g = generate(model, x, new, eos)
+        row |= {"ttft_ms": round(g.ttft_ms), "decode_ms": round(g.decode_ms), "peak_vram_mb": torch.cuda.max_memory_allocated() >> 20}
         ref = model.generate(x, attention_mask=torch.ones_like(x), max_new_tokens=new, do_sample=False,
                              temperature=None, top_p=None, top_k=None, repetition_penalty=1.0)[0, x.shape[1]:].tolist()
         text = tok.decode(g.token_ids, skip_special_tokens=True)
@@ -83,5 +85,5 @@ for ds, name, ids, new, f1 in jobs:
         torch.cuda.empty_cache()
     import datetime
     write_jsonl_row(out, row | {"timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()})
-    print(f"\n[{a.precision}/{a.attn}] {ds} {name[:30]} {row['status']}", {k: row.get(k) for k in ("stop_reason", "generated_tokens", "loop_equals_hf_generate", "qa_f1")})
+    print(f"\n[{a.precision}/{a.attn}] {ds} {name[:30]} {row['status']}", {k: row.get(k) for k in ("prompt_tokens", "ttft_ms", "decode_ms", "peak_vram_mb", "stop_reason", "generated_tokens", "loop_equals_hf_generate", "qa_f1")})
     print(row.get("prediction", row.get("error")))
