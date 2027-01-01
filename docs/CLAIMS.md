@@ -1,5 +1,7 @@
 # Claims and evidence
 
+Test files below are at commit `b0f0027`; `tests/` was later removed from `main`.
+
 There are no experimental results yet. Every quality, latency and memory claim is **PENDING**.
 
 | Claim | Evidence | Status |

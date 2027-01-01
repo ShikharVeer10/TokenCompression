@@ -4,7 +4,6 @@ One precision per process. Each prompt runs through our loop and through
 model.generate(); full text, stop reason and first logits are saved.
 """
 import argparse
-import json
 
 from _common import ROOT
 
@@ -21,6 +20,28 @@ OLD_SYSTEM = ("You are a technical diagnostic assistant. Answer the question dir
               "Explicitly include all exact error codes, identifiers, IP addresses, UUIDs, and root causes mentioned in the context. "
               "Do not include conversational greetings or filler.")
 
+# The archived notebook's handwritten prompts (one paragraph x4). Diagnosis only, never a result.
+INCIDENTS = [
+    {
+        'name': 'Cloud Incident Post-Mortem',
+        'context': "At 2026-10-24T03:14:07Z, Kubernetes worker node k8s-worker-prod-04 (IP: 10.0.4.12) experienced memory saturation. Pod pod-ingress-gateway-77f98d4b8-x2k9l running nginx-ingress controller crashed with exit code 137 (OOMKilled). The node cgroup memory limit was configured at 32768MB, but resident memory consumption peaked at 34120MB. Kernel dmesg reported: 'Out of memory: Kill process 89142 (envoy) score 941 or sacrifice child'. Simultaneously, Envoy gateway dropped 4820 requests with status code HTTP_503 over a duration of 45 seconds. Database connection pool on postgres-cluster-east saturated at 1000/1000 active sessions with latency 4820ms. The root cause was identified as memory leak in custom Lua authentication plugin auth-v2.1.4. Remediation requires restarting ingress controller with memory limit raised to 49152MB and rolling back plugin to auth-v2.1.2. Incident logged by Site Reliability Engineering with ticket identifier INC-849104-CRIT." * 4,
+        'query': 'Which worker node and pod crashed with OOMKilled, what was the crash exit code, and what was the root cause?',
+        'ground_truth': 'Worker node k8s-worker-prod-04 and pod pod-ingress-gateway-77f98d4b8-x2k9l crashed with exit code 137 due to a memory leak in custom Lua authentication plugin auth-v2.1.4.',
+    },
+    {
+        'name': 'Financial DB Deadlock Audit',
+        'context': 'During batch reconciliation at 2026-10-24 14:02:11 UTC, PostgreSQL primary instance db-core-rw-01 encountered transaction deadlocks. Transaction TXN_88194A (PID 14201) held RowExclusiveLock on table settlement_ledger and attempted to acquire ExclusiveLock on account_balances. Concurrently, transaction TXN_88194B (PID 14255) held RowExclusiveLock on account_balances and requested RowExclusiveLock on settlement_ledger. PostgreSQL deadlock detector aborted TXN_88194B with SQLState error code 40P01: deadlock_detected. The aborted transaction attempted to process payment batch payload with hash 0x9b7a14e823c901f4 for total value $4,850,200. Audit trail recorded rollback timestamp 2026-10-24T14:02:12.894Z on replica host 10.200.14.88. Remediation policy mandates deterministic lock acquisition ordering across all stored procedures and re-queuing batch 0x9b7a14e823c901f4. Audit reference ID: AUDIT-SEC-40P01-9921.' * 4,
+        'query': 'What SQLState error code was triggered, which transaction was aborted, and what was the payment payload hash?',
+        'ground_truth': 'SQLState error code 40P01 (deadlock_detected) aborted transaction TXN_88194B with payment batch payload hash 0x9b7a14e823c901f4.',
+    },
+    {
+        'name': 'Distributed Consensus Policy',
+        'context': 'Distributed consensus cluster raft-prod-global operating with 5 voter nodes failed to achieve quorum at 2026-10-24T08:30:00Z. Node raft-node-03 (UUID: 9a7c41b8-3f1e-4b2a-8c9d-123456789abc) partition severed connectivity to peers raft-node-01 and raft-node-02. Current Raft term incremented from term 408 to term 409 following election timeout of 1500ms on port 2379. Active quorum configuration requires a minimum of 3 healthy voter responses to commit state machine entries. Heartbeat interval is tuned to 150ms with election timeout window [1500ms, 3000ms]. Cluster entered read-only degraded mode with metric etcd_server_has_leader equal to 0 for 18.4 seconds. Network engineers restored BGP route advertisement on subnet 10.100.8.0/24 at 2026-10-24T08:30:19Z, restoring quorum. Incident reference code: NET-RAFT-TERM409-FAIL.' * 4,
+        'query': 'Which node UUID caused partition, what was the election timeout and port, and what term was incremented?',
+        'ground_truth': 'Node UUID 9a7c41b8-3f1e-4b2a-8c9d-123456789abc severed connectivity, election timeout was 1500ms on port 2379, and term incremented from 408 to 409.',
+    },
+]
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen2.5-7B-Instruct")
 ap.add_argument("--revision", default="a09a35458c702b33eeacc393d103063234e8bc28")
@@ -33,7 +54,7 @@ prov = provenance(a.model, a.revision, a.precision, vars(a), 0)
 model, tok = load_model(a.model, a.revision, a.precision, a.attn)
 eos = eos_ids(model)
 jobs = []
-for it in json.loads((ROOT / "demo/incidents.json").read_text("utf-8"))["items"]:
+for it in INCIDENTS:
     text = (f"<|im_start|>system\n{OLD_SYSTEM}<|im_end|>\n<|im_start|>user\nContext:\n{it['context']}\n\n"
             f"Question: {it['query']}<|im_end|>\n<|im_start|>assistant\n")
     jobs.append(("demo", it["name"], tok(text)["input_ids"], 96, lambda p, r=it["ground_truth"]: qa_f1_score(p, r)))

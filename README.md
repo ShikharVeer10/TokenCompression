@@ -13,14 +13,10 @@ into KV-cache eviction (Stage 2) preserve answers better than running the two st
 The KV budget is the number of prompt entries kept. Generated tokens are reported separately.
 
 ## Run
-GPU: open `Token_Compression_Colab.ipynb` in Colab and run it in order.
+GPU: open `archive/Token_Compression_Capstone_Master_Colab_FIXED.ipynb` in Colab and run it in order.
 
-CPU tests:
-```
-pip install -e ".[test]"
-pytest
-```
+The full CPU test suite is in git history (`git checkout b0f0027 -- tests`); the notebook runs the main checks.
 Result rows are only written on a CUDA GPU from a clean commit.
 
 ## Layout
-`src/tcc` code, `scripts` entry points, `configs` run settings, `tests` checks, `demo` handwritten prompts (diagnosis only), `archive` old material not for use.
+`src/tcc` code, `scripts` entry points, `configs` run settings, `archive` the Colab notebook.

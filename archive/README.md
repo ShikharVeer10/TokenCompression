@@ -1,5 +1,6 @@
-# Archive: NOT FOR PAPER
+# Notebook
 
-`Token_Compression_Capstone_Master_Colab_FIXED.ipynb` is the old all-in-one notebook. Its outputs used a
-key-key similarity score instead of SnapKV, handwritten repeated contexts and a baseline that did not work.
-See `docs/AUDIT.md`. Do not cite, plot or copy any number from this folder.
+`Token_Compression_Capstone_Master_Colab_FIXED.ipynb` is the corrected Colab notebook. Its code cells are the
+files in `src/tcc`. It has no saved outputs until it is run on a GPU.
+
+The earlier version, with invalid outputs, is at commit `c191dda`. Do not cite any number from it (see `docs/AUDIT.md`).
