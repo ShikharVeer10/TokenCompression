@@ -1,15 +1,6 @@
-"""Evaluation metrics, provenance enforcement, and statistical helpers."""
-
+"""Scoring and provenance. The only package code that reads references."""
+from tcc.eval.metrics import METRICS, exact_match_score, normalize_answer, qa_f1_score, rouge_l_f1, score
 from tcc.eval.provenance import REQUIRED_PROVENANCE_FIELDS, validate_row_provenance, write_jsonl_row
-from tcc.eval.metrics import normalize_answer, qa_f1_score, qa_f1_max, exact_match_score, rouge_l_f1
 
-__all__ = [
-    "REQUIRED_PROVENANCE_FIELDS",
-    "validate_row_provenance",
-    "write_jsonl_row",
-    "normalize_answer",
-    "qa_f1_score",
-    "qa_f1_max",
-    "exact_match_score",
-    "rouge_l_f1",
-]
+__all__ = ["METRICS", "REQUIRED_PROVENANCE_FIELDS", "exact_match_score", "normalize_answer", "qa_f1_score",
+           "rouge_l_f1", "score", "validate_row_provenance", "write_jsonl_row"]

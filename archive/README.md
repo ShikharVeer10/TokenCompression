@@ -1,5 +1,5 @@
-# Archive — NOT FOR PAPER
+# Archive: NOT FOR PAPER
 
-Any CSV, PNG, or JSON files placed in this directory are **quarantined** because
-they were produced by superseded/unverified notebook cells (e.g., Cells 31/43 or
-simulation fallbacks) and must **NOT** be cited in any paper, table, or figure.
+`Token_Compression_Capstone_Master_Colab_FIXED.ipynb` is the old all-in-one notebook. Its outputs used a
+key-key similarity score instead of SnapKV, handwritten repeated contexts and a baseline that did not work.
+See `docs/AUDIT.md`. Do not cite, plot or copy any number from this folder.

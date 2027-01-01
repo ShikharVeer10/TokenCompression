@@ -1,15 +1,10 @@
-"""Exact Bayes-KV prior construction and scoring (fixes D11).
+"""Bayes-KV: SnapKV scores weighted by a Stage 1 prior.
 
-Formula:
-    s_norm = (s - s_min) / (s_max - s_min + eps_norm)   in [0, 1]
-    P_i    = 1.0 if token i overlaps a generic entity span in the PROMPT, else P0
-    score  = (s_norm + eps) ** (1 - gamma) * (P ** gamma)
+    score = (s_norm + eps)^(1 - gamma) * P^gamma
 
-No cap on gamma: valid over the full [0, 1] range.
-When gamma == 0.0, score is strictly monotonic in SnapKV score s, so top-k
-selection equals SnapKV exactly (bitwise index equality).
+s_norm is the per-head min-max normalised SnapKV score. This is a
+prior-weighted heuristic, not a Bayesian posterior.
 """
-
 from __future__ import annotations
 
 from typing import Sequence, Tuple
@@ -17,77 +12,72 @@ from typing import Sequence, Tuple
 import torch
 
 from tcc.stage1.entities import extract_entities
+from tcc.stage1.types import ScoredSpan
+
+PRIOR_KINDS = ("stage1", "shuffled", "entity")
 
 
 def build_token_prior(
-    prompt_text: str,
-    offset_mapping: Sequence[Tuple[int, int]],
-    p0: float = 0.25,
-    device: torch.device | str = "cpu",
-    dtype: torch.dtype = torch.float32,
+    kind: str,
+    context: str,
+    context_start: int,
+    spans: Sequence[ScoredSpan],
+    offsets: Sequence[Tuple[int, int]],
+    p_min: float = 0.05,
+    seed: int = 0,
 ) -> torch.Tensor:
-    """Build per-token prior tensor strictly from prompt text (never ground truth).
+    """Prior for each prompt token, from inference-time information only.
 
-    Args:
-        prompt_text: inference-time prompt string
-        offset_mapping: sequence of (char_start, char_end) pairs per token
-        p0: background prior in (0, 1] for non-entity tokens
+    A context token takes the character-weighted mean score of the spans it
+    overlaps. Tokens outside the context (template, instructions, question) and
+    context tokens without a score have no Stage 1 information; they get the
+    mean context prior, so the coupling gives them no advantage of its own.
     """
-    if not (0.0 < p0 <= 1.0):
-        raise ValueError(f"p0 must be in (0, 1], got {p0}")
-
-    n_tokens = len(offset_mapping)
-    prior = torch.full((n_tokens,), fill_value=p0, device=device, dtype=dtype)
-    if n_tokens == 0 or not prompt_text:
-        return prior
-
-    spans = extract_entities(prompt_text)
-    if not spans:
-        return prior
-
-    starts = torch.tensor([o[0] for o in offset_mapping], device=device, dtype=torch.long)
-    ends = torch.tensor([o[1] for o in offset_mapping], device=device, dtype=torch.long)
-
-    # Vectorised overlap check per entity span (few spans, all token positions in parallel).
-    valid_tok = ends > starts
-    entity_mask = torch.zeros((n_tokens,), device=device, dtype=torch.bool)
-    for sp in spans:
-        entity_mask |= valid_tok & (starts < sp.end) & (ends > sp.start)
-
-    prior[entity_mask] = 1.0
+    if kind not in PRIOR_KINDS:
+        raise ValueError(f"Unknown prior {kind!r}; expected one of {PRIOR_KINDS}")
+    if not 0.0 < p_min < 1.0:
+        raise ValueError("p_min must be in (0, 1)")
+    n = len(context)
+    score = torch.zeros(n + 1, dtype=torch.float64)
+    has = torch.zeros(n + 1, dtype=torch.float64)
+    if kind == "entity":
+        has[1:] = 1.0
+        for e in extract_entities(context):
+            score[e.start + 1 : e.end + 1] = 1.0
+    else:
+        if not spans:
+            raise ValueError("This Stage 1 method provides no scores, so it cannot supply a prior")
+        for sp in spans:
+            if not (0 <= sp.start < sp.end <= n and 0.0 <= sp.score <= 1.0):
+                raise ValueError(f"Invalid span {sp}")
+            score[sp.start + 1 : sp.end + 1] = sp.score
+            has[sp.start + 1 : sp.end + 1] = 1.0
+    cs, ch = score.cumsum(0), has.cumsum(0)
+    off = torch.as_tensor(offsets, dtype=torch.long) - context_start
+    lo, hi = off[:, 0].clamp(0, n), off[:, 1].clamp(0, n)
+    weight = ch[hi] - ch[lo]
+    known = weight > 0
+    if not known.any():
+        raise ValueError("No prompt token overlaps a scored span: offset mapping is wrong")
+    vals = ((cs[hi] - cs[lo])[known] / weight[known]).clamp(p_min, 1.0)
+    if kind == "shuffled":
+        vals = vals[torch.randperm(len(vals), generator=torch.Generator().manual_seed(seed))]
+    prior = torch.full((len(offsets),), vals.mean().item(), dtype=torch.float32)
+    prior[known] = vals.float()
     return prior
 
 
-def compute_bayes_kv_scores(
-    snapkv_scores: torch.Tensor,
-    cand_prior: torch.Tensor,
-    gamma: float = 0.2,
-    eps: float = 1e-6,
-) -> torch.Tensor:
-    """Apply Bayes-KV prior weighting to SnapKV candidate scores.
-
-    Args:
-        snapkv_scores: [batch, num_kv_heads, cand_len]
-        cand_prior: [cand_len] or [batch, cand_len] or [batch, 1, cand_len]
-        gamma: prior weight in [0.0, 1.0] (no cap)
-        eps: smoothing constant added to s_norm before exponentiation
-    """
-    if not (0.0 <= gamma <= 1.0):
+def compute_bayes_kv_scores(snapkv_scores: torch.Tensor, prior: torch.Tensor, gamma: float, eps: float = 1e-6):
+    """snapkv_scores: [batch, kv_heads, cand]; prior: [cand] in (0, 1]."""
+    if not 0.0 <= gamma <= 1.0:
         raise ValueError(f"gamma must be in [0, 1], got {gamma}")
-
+    if prior.shape != snapkv_scores.shape[-1:]:
+        raise ValueError("prior must have one value per candidate")
     if gamma == 0.0:
-        # Exact identity with SnapKV scores (bitwise index equality).
-        return snapkv_scores
-
+        return snapkv_scores  # exactly SnapKV
+    if not ((prior > 0) & (prior <= 1)).all():
+        raise ValueError("prior values must be in (0, 1]")
     s = snapkv_scores.float()
-    s_min = s.min(dim=-1, keepdim=True).values
-    s_max = s.max(dim=-1, keepdim=True).values
-    denom = (s_max - s_min).clamp_min(1e-12)
-    s_norm = (s - s_min) / denom
-
-    p = cand_prior.to(device=s.device, dtype=torch.float32)
-    while p.ndim < s.ndim:
-        p = p.unsqueeze(0)
-    p = p.clamp_min(eps)
-
-    return ((s_norm + eps) ** (1.0 - gamma)) * (p ** gamma)
+    lo, hi = s.amin(-1, keepdim=True), s.amax(-1, keepdim=True)
+    s_norm = (s - lo) / (hi - lo).clamp_min(torch.finfo(s.dtype).tiny)
+    return (s_norm + eps) ** (1.0 - gamma) * prior.to(s) ** gamma

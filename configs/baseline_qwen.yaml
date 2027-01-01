@@ -1,0 +1,10 @@
+# Uncompressed baseline only (Phase 2). Compression runs need approval at checkpoint 2.
+# precision is provisional until scripts/diagnose_baseline.py explains defect B6.
+model: Qwen/Qwen2.5-7B-Instruct
+model_revision: a09a35458c702b33eeacc393d103063234e8bc28
+precision: nf4-bf16
+seed: 13
+warmup_runs: 3
+datasets: [qasper, hotpotqa, multifieldqa_en, gov_report]
+conditions:
+  - {name: full}

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tcc"
+version = "3.0.0"
+requires-python = ">=3.10"
+# torch is not pinned: Colab ships a CUDA build. Its version is stored in every result row.
+dependencies = [
+  "torch>=2.4", "transformers==5.22.2", "accelerate==1.15.0", "bitsandbytes==0.50.2",
+  "llmlingua==0.2.2", "rouge==1.0.1", "PyYAML==6.0.3", "huggingface-hub",
+]
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
