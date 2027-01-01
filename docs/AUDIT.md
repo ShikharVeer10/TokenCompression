@@ -2,7 +2,7 @@
 
 Audited: `origin/main` at `c191dda`, notebook `Token_Compression_Capstone_Master_Colab_FIXED.ipynb` (45 cells, 0-based).
 Host: CPU only, no CUDA. Nothing here is a benchmark result; every GPU result is **PENDING**.
-Numbers marked [S] are printed by `scripts/audit_repro.py`. Other numbers are read or computed from saved notebook outputs.
+Numbers marked [S] were printed by `scripts/audit_repro.py` at commit `743d5e7`; that script tested the old code and was removed when Phase 1 replaced it. Other numbers are read or computed from saved notebook outputs.
 
 **Conclusion: no saved result in this repository can be used in a paper.**
 

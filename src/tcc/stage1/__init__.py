@@ -1,19 +1,8 @@
-"""Stage 1: Prompt compression modules."""
+"""Stage 1: prompt compression."""
+from tcc.stage1.baselines import random_sentence_drop, truncate_first_k, truncate_last_k
+from tcc.stage1.ecahc import ECAHCConfig, ecahc_compress
+from tcc.stage1.entities import EntitySpan, extract_entities
+from tcc.stage1.types import ScoredSpan, Stage1Result
 
-from tcc.stage1.entities import extract_entities, EntitySpan
-from tcc.stage1.ecahc import ecahc_compress, ECAHCConfig
-from tcc.stage1.baselines import (
-    truncate_first_k,
-    truncate_last_k,
-    random_sentence_drop,
-)
-
-__all__ = [
-    "extract_entities",
-    "EntitySpan",
-    "ecahc_compress",
-    "ECAHCConfig",
-    "truncate_first_k",
-    "truncate_last_k",
-    "random_sentence_drop",
-]
+__all__ = ["ECAHCConfig", "EntitySpan", "ScoredSpan", "Stage1Result", "ecahc_compress", "extract_entities",
+           "random_sentence_drop", "truncate_first_k", "truncate_last_k"]
