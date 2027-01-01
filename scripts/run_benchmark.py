@@ -6,6 +6,7 @@ stored as rows and count as failures; any other error stops the run.
 import argparse
 import datetime
 import random
+import time
 
 import yaml
 from _common import read_jsonl
@@ -55,6 +56,7 @@ if work:
         lingua = LLMLingua2(cfg["llmlingua_device"])
     for it, refs, c in work[:1] * cfg["warmup_runs"]:
         make_row(c, it, refs, model, tok, lingua, 8)  # discarded
+    start = time.time()
     for n, (it, refs, c) in enumerate(work, 1):
         try:
             row = {"status": "ok", **make_row(c, it, refs, model, tok, lingua)}
@@ -63,4 +65,4 @@ if work:
             row = {"status": "oom", "error": str(e), "dataset": it.dataset, "example_id": it.example_id, "condition": c.name,
                    "context_sha256": it.context_sha256, "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}
         write_jsonl_row(out, {**prov, **row})
-        print(f"{n}/{len(work)} {it.dataset} {c.name} {row['status']} {row.get('metrics')} {row.get('prediction', '')[:80]!r}")
+        print(f"{n}/{len(work)} {it.dataset} {c.name} {row['status']} {row.get('metrics')} {row.get('prediction', '')[:80]!r} | {(time.time() - start) / n * (len(work) - n) / 60:.0f} min left")

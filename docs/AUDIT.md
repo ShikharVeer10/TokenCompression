@@ -15,7 +15,7 @@ Numbers marked [S] were printed by `scripts/audit_repro.py` at commit `743d5e7`;
 | B3 | Confirmed | cells 2, 15, 35 | No segmentation, deficit, reallocation or recovery code is called. `FDHCConfig` and `SharedResourceBudget` are unused schemas. `use_fdhc` means LLMLingua-2 + additive entity boost, gamma 0.2. | Remove FDHC/CSCF |
 | B4 | Confirmed | cell 19 | "Full" and "beta=0" have identical tuples and identical F1 (0.2759). "tau=0.5" is rate 0.50. "Reallocation" toggles the adaptive rate; "Recovery" toggles entity forcing. Input length also varies from 825 to 948 tokens between rows. | Delete; use the prior controls of Phase 3 |
 | B5 | Confirmed | cell 13 | `obs_keys @ keys^T`, no queries, no softmax. The notebook never imports `tcc`. | One implementation in `src/tcc` |
-| B6 | Confirmed, **cause still open** | cell 15 | See below | Phase 2 GPU diagnosis |
+| B6 | Confirmed, **likely cause found** | cells 6, 15 | See below | SDPA attention instead of eager |
 | B7 | Confirmed, with a correction | cells 19, 23, 30, 37 | The ground-truth/285.0/0.6154/0.5882 branches are present but were **not taken** in the saved run (it ran on a T4). The +3.2 and +4.1 ms constants **are** included in the saved cell 19 latencies. The CPU branch would also hit an undefined or stale `ttft_ms`. Cell 23 has a dead simulation branch after a `raise`. Cell 30 was executed; cell 32 then replaced its invented samples. | Delete |
 
 ### B6: what is known
@@ -24,7 +24,16 @@ Numbers marked [S] were printed by `scripts/audit_repro.py` at commit `743d5e7`;
 - Only the first 100 characters were stored, and no cell prints them, so the text cannot be recovered.
 - **Decode-loop logic looks sound.** With a tiny random Qwen2 on CPU, cell 13's loop matched `model.generate()` in 16/16 prompts (8 without eviction, 8 with prompt <= budget). Caveat: transformers 5.22 here, 4.46 in Colab.
 - EOS is configured correctly for Qwen2.5-7B-Instruct (151645 in the cached `config.json`).
-- Remaining suspects: fp16 compute with eager attention (the checkpoint is bf16), NF4 loading, library versions, prompt wording. Needs the GPU run in Phase 2; not yet proven.
+- **Colab T4 run, 2027-01-01** (`scripts/diagnose_baseline.py --longbench 0`, same three prompts):
+
+| Compute | Attention | Result | F1 |
+|---|---|---|---|
+| fp16 | eager (old setting) | non-finite logits on 3 of 3 | none |
+| fp16 | SDPA | correct loop, stops at EOS | 0.643 / 0.765 / 0.791 |
+| fp32 | SDPA | same three texts as fp16 SDPA | 0.643 / 0.765 / 0.791 |
+
+- So fp16 with eager attention is broken, and fp16 with SDPA is not. The old notebook used fp16 with eager attention, no finite check and an older transformers version. That exact version was not rerun, so this is the likely cause, not a full reproduction.
+- Checked on three prompts of about 1,200 tokens only. Longer prompts are checked by the pilot; the loop raises on non-finite logits.
 
 ## Major
 
@@ -75,6 +84,6 @@ Numbers marked [S] were printed by `scripts/audit_repro.py` at commit `743d5e7`;
 - LongBench counts match the specification: 200 / 200 / 150 / 200 [S].
 
 ## Not proven
-- The cause of B6.
+- B6 on the old library versions, and the baseline on full LongBench prompts.
 - P1 overlap on real model attention (only synthetic tensors were used).
 - Any quality, latency or memory claim on a GPU.

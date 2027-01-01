@@ -1,0 +1,17 @@
+# Pilot: does coupling help on real documents? Rules: docs/PILOT.md. Do not edit after the first result.
+model: Qwen/Qwen2.5-7B-Instruct
+model_revision: a09a35458c702b33eeacc393d103063234e8bc28
+precision: nf4-fp16
+llmlingua_device: cuda
+seed: 13
+warmup_runs: 3
+datasets: [qasper, hotpotqa, multifieldqa_en]
+conditions:
+  - {name: full}
+  - {name: llmlingua2, stage1: llmlingua2, retention: 0.6}
+  - {name: snapkv, kv_budget: 512}
+  - {name: decoupled, stage1: llmlingua2, retention: 0.6, kv_budget: 512}
+  - {name: coupled, stage1: llmlingua2, retention: 0.6, kv_budget: 512, gamma: 0.2, prior: stage1}
+  - {name: shuffled, stage1: llmlingua2, retention: 0.6, kv_budget: 512, gamma: 0.2, prior: shuffled}
+  - {name: ecahc, stage1: ecahc, retention: 0.6}
+  - {name: ecahc_snapkv, stage1: ecahc, retention: 0.6, kv_budget: 512}
