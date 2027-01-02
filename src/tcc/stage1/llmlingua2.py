@@ -70,7 +70,8 @@ class LLMLingua2:
             raise RuntimeError("LLMLingua-2 internals changed: word, probability and label counts differ")
         kept = [(w, p) for w, p, keep in zip(self._words, self._probs, labels) if keep]
         text = res["compressed_prompt"]
-        return Stage1Result(text, align_kept_words(text, kept))
+        words = tuple((w, p, bool(k)) for w, p, k in zip(self._words, self._probs, labels))
+        return Stage1Result(text, align_kept_words(text, kept), words)
 
 
 LONG_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"

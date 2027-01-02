@@ -61,7 +61,7 @@ def main_rows(cfg, counts, gain=0.0):
     sha = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
     return [{"config_hash": sha, "git_sha": "y", "dataset": ds, "example_id": f"new{i}", "condition": c["name"], "status": "ok",
              "metrics": {"qa_f1": 0.3 + 0.01 * (i % 5) + (gain * (1 + i % 3) if c["name"] == "ecahc_snapkv_512" else 0)}}
-            for ds in ap.DATASETS for i in range(counts[ds] - 20) for c in cfg["conditions"]]
+            for ds in cfg["datasets"] for i in range(counts[ds] - 20) for c in cfg["conditions"]]
 
 
 def test_main_config_and_analysis(capsys):
@@ -69,12 +69,12 @@ def test_main_config_and_analysis(capsys):
     c = {x["name"]: Condition(**x) for x in cfg["conditions"]}
     assert len(c) == len(cfg["conditions"]) and {n for p in cfg["primary"] + cfg["secondary"] for n in p} <= set(c)
     used = ap.excluded_ids(cfg)
-    assert len(used) == 60
-    counts = dict.fromkeys(ap.DATASETS, 30)
+    assert len(used) == 80 and sum(d == "musique" for d, _ in used) == 20
+    counts = dict.fromkeys(cfg["datasets"], 30)
     good = main_rows(cfg, counts, 0.1)
     ap.analyze_config(good, cfg, counts)
     out = capsys.readouterr().out
-    assert "ecahc_snapkv_512 - snapkv_512: +0.1" in out and out.count("-> better") == 2 and out.count("-> inconclusive") == 3
+    assert "ecahc_snapkv_512 - snapkv_512: +0.1" in out and out.count("-> better") == 2 and out.count("-> inconclusive") == 5
     with pytest.raises(ValueError, match="not complete"):
         ap.analyze_config(good[:-1], cfg, counts)
     with pytest.raises(ValueError, match="excluded"):

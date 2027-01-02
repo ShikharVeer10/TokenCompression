@@ -5,8 +5,31 @@ precision: nf4-fp16
 llmlingua_device: cuda
 seed: 13
 warmup_runs: 3
-datasets: [qasper, hotpotqa, multifieldqa_en]
+datasets: [qasper, hotpotqa, multifieldqa_en, musique]
 exclude: results/pilot/pilot_coupling_97c7fa5.jsonl
+# 20 musique questions set aside for GPU checks: random.Random(13).sample(ids in file order, 20). Never in the main run.
+development:
+  musique:
+    - 02bd004f6306542bfdf5e166da61b306b5cf5f2faf50f796
+    - 0b0b3547496ed078cb19ec901a35f071b7b3cf138fdf2e60
+    - 30dac2419bdedc98a7dac06e6d4c8046262c2d0197c2b7f9
+    - 3b133029d40cc58823d90a6f9176ea531c8c30fb88c31736
+    - 5c835b4c358e5f2e8c577dbc38c4857599539968e593a322
+    - 6448aa2df921d10654846a32887ee601b9456dd05da18428
+    - 6cbb382cf679c0cf091fbf0d3c6d9638bffbc8ea039ca8b2
+    - 6ce26ac59b2882dc391635da186779e5b8ed5a0b0354da10
+    - 7ac9fed94844e0922433d13032d684b7336219240499d6c1
+    - 8267f95a2928cb63203d20da0079d98138d4f58281fc4e9e
+    - 8a986323dbd4e14655caf5775eb54c222bc8081f890cadb6
+    - 8cad76dd1dfee0d4847e99f55e46c401a1087fde2aee2cc8
+    - 92a5f365ee7514ded1c6f5dac8470281083060c3e6ec7594
+    - 936ced65be306aaccf844e11a0e0ef544d44a2a7edec8f14
+    - a6e0032c62ece331c56364ced53e1c4076c303e4ae287074
+    - a9233be5f19b456544331e69848af8bbf56256ce9ed0da78
+    - b6f4cf7f8c262ad66ad3a336c1b5f0dc86e9c8c308b86180
+    - bfcfaa4a93f27ba34411adfc4a326e54fa373314b0ba15ab
+    - e349bd0727c841c1b6a985bbf6c1b043efcad758e078e1df
+    - f6564f948dc28ef7be445d610eb42c1a6a6042d47e62e7a6
 conditions:
   - {name: full}
   - {name: snapkv_256, kv_budget: 256}
@@ -20,6 +43,9 @@ conditions:
   - {name: decoupled_1024, stage1: llmlingua2, retention: 0.6, kv_budget: 1024}
   - {name: coupled_512, stage1: llmlingua2, retention: 0.6, kv_budget: 512, gamma: 0.2, prior: stage1}
   - {name: shuffled_512, stage1: llmlingua2, retention: 0.6, kv_budget: 512, gamma: 0.2, prior: shuffled, seed: 13}
+  - {name: fdhc_512, stage1: llmlingua2, retention: 0.6, kv_budget: 512, fdhc: full}
+  - {name: fdhc_kv_512, stage1: llmlingua2, retention: 0.6, kv_budget: 512, fdhc: kv}
+  - {name: fdhc_shuffled_512, stage1: llmlingua2, retention: 0.6, kv_budget: 512, fdhc: kv_shuffled, seed: 13}
   - {name: longllmlingua, stage1: longllmlingua, retention: 0.6}
   - {name: longllmlingua_snapkv_512, stage1: longllmlingua, retention: 0.6, kv_budget: 512}
   - {name: ecahc, stage1: ecahc, retention: 0.6}
@@ -34,7 +60,13 @@ primary:
   - [ecahc_snapkv_512, snapkv_512]
   - [ecahc_snapkv_512, random_snapkv_512]
   - [coupled_512, decoupled_512]
+  - [fdhc_512, decoupled_512]
+  - [fdhc_512, snapkv_512]
 secondary:
+  - [fdhc_kv_512, decoupled_512]
+  - [fdhc_512, fdhc_kv_512]
+  - [fdhc_kv_512, fdhc_shuffled_512]
+  - [fdhc_512, longllmlingua_snapkv_512]
   - [coupled_512, shuffled_512]
   - [ecahc_snapkv_512, longllmlingua_snapkv_512]
   - [ecahc_snapkv_512, decoupled_512]

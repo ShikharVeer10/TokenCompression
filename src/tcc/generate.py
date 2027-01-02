@@ -15,6 +15,7 @@ from typing import List, Optional, Sequence, Tuple
 
 import torch
 
+from tcc.fdhc import Segments, reallocate
 from tcc.stage2.bayes_kv import compute_bayes_kv_scores
 from tcc.stage2.kv_memory import evict_layer, measure_kv_bytes
 from tcc.stage2.snapkv import compute_snapkv_scores, select_kv_indices
@@ -38,12 +39,15 @@ class Eviction:
     gamma: float = 0.0
     prior: Optional[torch.Tensor] = None  # one value per prompt token
     method: str = "snapkv"
+    segments: Optional[Segments] = None  # FDHC: move slots between prompt segments after SnapKV has chosen
 
     def __post_init__(self):
         if self.method not in METHODS:
             raise ValueError(f"Unknown eviction method {self.method!r}")
         if self.method != "snapkv" and self.gamma:
             raise ValueError("Coupling is defined for SnapKV scores only")
+        if self.segments is not None and (self.method != "snapkv" or self.gamma or self.sink):
+            raise ValueError("FDHC works on plain SnapKV scores")
         if self.method == "h2o":
             object.__setattr__(self, "window", self.budget // 2)
         if self.method == "streaming":
@@ -64,6 +68,7 @@ class Generation:
     evict_ms: float
     decode_ms: float
     kept_indices: List[torch.Tensor] = field(default_factory=list, repr=False)
+    fdhc: Optional[dict] = None
 
 
 def _now(device) -> float:
@@ -156,7 +161,8 @@ def _next(logits) -> torch.Tensor:
 
 
 def _evict(model, cache, n: int, ev: Eviction, rec, received):
-    """A new cache holding only the kept entries, and the kept positions of each layer."""
+    """A new cache holding only the kept entries, the kept positions of each layer, and the FDHC report."""
+    before, after, moved, instr = [], [], [], []
     dev = cache.layers[0].keys.device
     new, kept_all, w = copy.copy(cache), [], ev.window
     new.layers = [copy.copy(layer) for layer in cache.layers]
@@ -176,9 +182,23 @@ def _evict(model, cache, n: int, ev: Eviction, rec, received):
         else:
             scores = torch.arange(n - w, device=dev, dtype=torch.float32).expand(1, layer.keys.shape[1], n - w)
         kept = select_kv_indices(scores, n, ev.budget, w, ev.sink)
+        if ev.segments is not None:
+            own, *step = reallocate(scores[0], kept[0], n, w, ev.segments)
+            fixed = ev.segments.protected[ev.segments.token_segment].to(own.device)
+            instr.append((fixed[own].sum(-1) - fixed[kept[0]].sum(-1)).double())
+            kept = own.unsqueeze(0)
+            for rows, x in zip((before, after, moved), step):
+                rows.append(x)
         evict_layer(layer, kept)
         kept_all.append(kept[0].cpu())
-    return new, kept_all
+    if ev.segments is None:
+        return new, kept_all, None
+    before, after, moved = torch.cat(before), torch.cat(after), torch.cat(moved)
+    return new, kept_all, {
+        "heads_changed": (moved > 0).double().mean().item(), "slots_moved_per_head": moved.mean().item(),
+        "slots_to_instructions_per_head": torch.cat(instr).mean().item(),
+        "max_risk_before": before.amax(-1).mean().item(), "max_risk_after": after.amax(-1).mean().item(),
+        "segment_risk": before.mean(0).tolist()}
 
 
 @torch.inference_mode()
@@ -221,9 +241,9 @@ def generate_many(model, input_ids, max_new_tokens: int, eos_ids: Sequence[int],
         ev = evictions[j]
         t2 = _now(dev)
         if ev is not None and n > ev.budget:
-            cache, kept_all = _evict(model, base, n, ev, rec, received)
+            cache, kept_all, report = _evict(model, base, n, ev, rec, received)
         else:
-            cache, kept_all = copy.copy(base), []
+            cache, kept_all, report = copy.copy(base), [], None
             cache.layers = [copy.copy(layer) for layer in base.layers]
         evict_ms = (_now(dev) - t2) * 1e3 + (received.ms if kept_all and ev.method == "h2o" else 0.0)
         kept_n = cache.get_seq_length()
@@ -247,7 +267,7 @@ def generate_many(model, input_ids, max_new_tokens: int, eos_ids: Sequence[int],
             token_ids=ids, stop_reason="eos" if ids[-1] in eos else "length", prompt_tokens=n,
             kept_prompt_tokens=kept_n, final_cache_tokens=cache.get_seq_length(), prompt_kv_bytes=kv_bytes,
             kept_indices_sha256=digest.hexdigest(), first_top5=first_top5, ttft_ms=ttft_ms,
-            evict_ms=evict_ms, decode_ms=decode_ms, kept_indices=kept_all,
+            evict_ms=evict_ms, decode_ms=decode_ms, kept_indices=kept_all, fdhc=report,
         )
     return results
 

@@ -12,10 +12,11 @@ def read_jsonl(path):
 
 
 def excluded_ids(cfg):
-    """(dataset, example_id) pairs already used by the results file named in cfg["exclude"]."""
+    """(dataset, example_id) pairs in the results file named in cfg["exclude"] or listed in cfg["development"]."""
+    dev = {(ds, i) for ds, ids in cfg.get("development", {}).items() for i in ids}
     if "exclude" not in cfg:
-        return set()
+        return dev
     ids = {(r["dataset"], r["example_id"]) for r in read_jsonl(ROOT / cfg["exclude"])}
     if not ids:
         raise ValueError("The exclude file has no rows")
-    return ids
+    return ids | dev

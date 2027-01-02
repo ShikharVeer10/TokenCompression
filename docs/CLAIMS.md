@@ -11,6 +11,8 @@ The only experimental result is the 60-example pilot (`docs/PILOT_RESULTS.md`). 
 | Reference answers cannot affect inference | `tests/test_pipeline.py` | Passes on CPU |
 | Scorer equals official LongBench QA F1 and ROUGE-L | `tests/test_eval.py` | Passes |
 | The uncompressed baseline works | `scripts/diagnose_baseline.py` | Works on 3 demo prompts, 6 LongBench examples and all 60 pilot examples (answers still need a human read, `docs/MANUAL_CHECK.md`) |
+| FDHC keeps the KV budget exactly, never lengthens the prompt, and equals SnapKV when nothing is at risk | `tests/test_fdhc.py` | Passes on CPU, tiny models |
+| FDHC improves answers | `docs/MAIN_RUN.md` | **PENDING**: no GPU result |
 | Coupling preserves answers better than decoupled stages at equal KV budget | `docs/PILOT_RESULTS.md` | Not supported: the pilot's pre-set rule gave STOP |
 | ECA-HC is a new method | `docs/NOVELTY.md` | No: close published methods exist |
 | Saved pilot answers, scores and prompts are accurate | `verify_results.py --rebuild` | Passes: all 480 rows. LLMLingua-2 prompts are not rebuilt (needs that model) |
@@ -34,7 +36,7 @@ Printed by `verify_results.py`. Thresholds were not changed.
 ## Still open (need a GPU run or a decision)
 
 - One model, one KV budget, one retention, one gamma, 60 questions.
-- H2O, StreamingLLM and LongLLMLingua are implemented and tested on CPU, but have no GPU results yet (`docs/MAIN_RUN.md`).
+- H2O, StreamingLLM, LongLLMLingua, FDHC and the MuSiQue dataset are implemented and tested on CPU, but have no GPU results yet (`docs/MAIN_RUN.md`).
 - SnapKV index overlap with the official code is checked on synthetic tensors only.
 - Kept cache positions are stored as a hash, so the size of the change caused by coupling is unknown.
 - No licence file: the authors must choose one.

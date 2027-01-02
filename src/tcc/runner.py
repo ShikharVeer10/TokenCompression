@@ -77,7 +77,7 @@ def _row(cond, item, references, model, tokenizer, out, peak, shared) -> dict:
         "first_top5": g.first_top5, "prediction": out.prediction, "references": list(references),
         "metrics": {metric: score(metric, out.prediction, references)},
         "stage1_ms": out.stage1_ms, "ttft_ms": g.ttft_ms, "evict_ms": g.evict_ms, "decode_ms": g.decode_ms,
-        "peak_vram_bytes": peak, "conditions_sharing_prefill": shared,
+        "fdhc": out.fdhc, "peak_vram_bytes": peak, "conditions_sharing_prefill": shared,
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
 

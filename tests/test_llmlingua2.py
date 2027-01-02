@@ -13,6 +13,7 @@ def test_recorder_matches_library_output(tmp_path):
     from llmlingua import PromptCompressor
     from transformers import AutoTokenizer, XLMRobertaConfig, XLMRobertaForTokenClassification
 
+    from tcc.fdhc import locate_words
     from tcc.stage1.llmlingua2 import MODEL, REVISION, LLMLingua2
 
     tok = AutoTokenizer.from_pretrained(MODEL, revision=REVISION)
@@ -27,4 +28,7 @@ def test_recorder_matches_library_output(tmp_path):
     lib = PromptCompressor(model_name=path, use_llmlingua2=True, device_map="cpu").compress_prompt_llmlingua2([text], rate=0.5)
     assert ours.text == lib["compressed_prompt"] and len(ours.text) < len(text)
     assert len(ours.spans) > 50 and all(0 < s.score < 1 for s in ours.spans)
+    at = locate_words(text, ours.words)  # FDHC needs every word, kept or dropped, in its original place
+    assert all(text.startswith(w.replace("\u2581", " ").strip(), p) for (w, _, _), p in zip(ours.words, at))
+    assert sum(keep for *_, keep in ours.words) >= len(ours.spans) and not all(keep for *_, keep in ours.words)
     assert "".join(ours.text[s.start:s.end] for s in ours.spans) == "".join(ours.text.split())

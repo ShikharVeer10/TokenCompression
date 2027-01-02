@@ -18,6 +18,7 @@ class ScoredSpan:
 class Stage1Result:
     text: str
     spans: Tuple[ScoredSpan, ...] = ()
+    words: Tuple[Tuple[str, float, bool], ...] = ()  # LLMLingua-2: every original word, its keep-probability, kept or not
 
 
 def truncate_to_budget(text: str, budget: int, count_tokens: CountTokens) -> str:

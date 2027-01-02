@@ -16,9 +16,9 @@ REPO = "zai-org/LongBench"
 REVISION = "5e628be450b7e67fb7ae6e201bd6d8f7056f7672"
 ARCHIVE_SHA256 = "cb45b11a4133c6bc1d6a44b0f8e701335ff1e543195db1103472e575857f7f64"
 
-EXPECTED_COUNTS = {"qasper": 200, "hotpotqa": 200, "multifieldqa_en": 150, "gov_report": 200}
-MAX_NEW_TOKENS = {"qasper": 128, "hotpotqa": 32, "multifieldqa_en": 64, "gov_report": 512}
-METRIC = {"qasper": "qa_f1", "hotpotqa": "qa_f1", "multifieldqa_en": "qa_f1", "gov_report": "rouge_l"}
+EXPECTED_COUNTS = {"qasper": 200, "hotpotqa": 200, "musique": 200, "multifieldqa_en": 150, "gov_report": 200}
+MAX_NEW_TOKENS = {"qasper": 128, "hotpotqa": 32, "musique": 32, "multifieldqa_en": 64, "gov_report": 512}
+METRIC = {"qasper": "qa_f1", "hotpotqa": "qa_f1", "musique": "qa_f1", "multifieldqa_en": "qa_f1", "gov_report": "rouge_l"}
 
 # Verbatim from THUDM/LongBench@2e00731f LongBench/config/dataset2prompt.json
 PROMPTS = {
@@ -27,6 +27,7 @@ PROMPTS = {
     "multifieldqa_en": "Read the following text and answer briefly.\n\n{context}\n\nNow, answer the following question based on the above text, only give me the answer and do not output any other words.\n\nQuestion: {input}\nAnswer:",
     "gov_report": "You are given a report by a government agency. Write a one-page summary of the report.\n\nReport:\n{context}\n\nNow, write a one-page summary of the report.\n\nSummary:",
 }
+PROMPTS["musique"] = PROMPTS["hotpotqa"]  # identical in the official file
 
 
 @dataclass(frozen=True)

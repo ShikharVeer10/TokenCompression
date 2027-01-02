@@ -27,11 +27,12 @@ def load(rows, per_dataset=20, conditions=CONDITIONS):
         if r["condition"] in cell:
             raise ValueError("Duplicate row")
         cell[r["condition"]] = r["metrics"]["qa_f1"] if r["status"] == "ok" else None
-    if set(table) != set(DATASETS) or any(
+    if set(table) != set(per_dataset) or any(
             len(ex) != per_dataset[ds] or any(set(c) != set(conditions) for c in ex.values()) for ds, ex in table.items()):
         raise ValueError("The run is not complete; finish the run before looking at the decision")
     out, dropped = {}, 0
-    for ds, ex in table.items():
+    for ds in per_dataset:
+        ex = table[ds]
         ok = [c for c in ex.values() if None not in c.values()]
         dropped += len(ex) - len(ok)
         if not ok:
@@ -42,7 +43,7 @@ def load(rows, per_dataset=20, conditions=CONDITIONS):
 
 def compare(data, a, b, resamples=10000, seed=0):
     rng, mean, boots = np.random.default_rng(seed), [], []
-    for ds in DATASETS:
+    for ds in data:
         d = data[ds][a] - data[ds][b]
         mean.append(d.mean())
         boots.append(d[rng.integers(0, len(d), (resamples, len(d)))].mean(1))
@@ -53,7 +54,7 @@ def compare(data, a, b, resamples=10000, seed=0):
 def sign_flip_p(data, a, b, resamples=10000, seed=0):
     """Two-sided paired sign-flip test of the equal-weight mean difference."""
     rng, obs, null = np.random.default_rng(seed), 0.0, np.zeros(resamples)
-    for ds in DATASETS:
+    for ds in data:
         d = data[ds][a] - data[ds][b]
         obs += d.mean()
         null += (rng.choice([-1.0, 1.0], (resamples, len(d))) * d).mean(1)
@@ -77,12 +78,12 @@ def analyze_config(rows, cfg, counts):
     if any((r["dataset"], r["example_id"]) in used for r in rows):
         raise ValueError("The results contain examples that must be excluded")
     names = [c["name"] for c in cfg["conditions"]]
-    left = {ds: counts[ds] - sum(d == ds for d, _ in used) for ds in DATASETS}
+    left = {ds: counts[ds] - sum(d == ds for d, _ in used) for ds in cfg["datasets"]}
     data, dropped = load(rows, left, names)
     print(f"Examples: {left}; left out (out of memory): {dropped}\n\nMean QA F1")
     for c in names:
-        f1 = [data[ds][c].mean() for ds in DATASETS]
-        print(f"  {c:18}", *(f"{ds}={x:.3f}" for ds, x in zip(DATASETS, f1)), f"mean={np.mean(f1):.3f}")
+        f1 = [data[ds][c].mean() for ds in cfg["datasets"]]
+        print(f"  {c:18}", *(f"{ds}={x:.3f}" for ds, x in zip(cfg["datasets"], f1)), f"mean={np.mean(f1):.3f}")
     adj = holm([sign_flip_p(data, a, b) for a, b in cfg["primary"]])
     print("\nPrimary: difference [95% interval], Holm-adjusted p")
     for (a, b), p in zip(cfg["primary"], adj):
