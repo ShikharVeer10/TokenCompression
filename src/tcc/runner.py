@@ -26,6 +26,8 @@ def sha(text: str) -> str:
 def provenance(model_id: str, model_revision: str, precision: str, config: dict, seed: int) -> dict:
     if not torch.cuda.is_available():
         raise RuntimeError("A CUDA GPU is required; result rows are never produced on CPU")
+    from importlib.metadata import version
+
     import transformers
 
     def git(*a):
@@ -38,6 +40,7 @@ def provenance(model_id: str, model_revision: str, precision: str, config: dict,
         "model_id": model_id, "model_revision": model_revision, "precision": precision,
         "dataset_revision": REVISION, "gpu_name": torch.cuda.get_device_name(0), "seed": seed,
         "torch": torch.__version__, "transformers": transformers.__version__, "python": platform.python_version(),
+        "llmlingua": version("llmlingua"), "bitsandbytes": version("bitsandbytes"),
         "code_path": "gpu_real",
     }
 

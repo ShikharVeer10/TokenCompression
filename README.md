@@ -3,7 +3,8 @@
 Research code for one question: at the same final KV budget, does passing prompt-compression (Stage 1) scores
 into KV-cache eviction (Stage 2) preserve answers better than running the two stages independently?
 
-**Status: no validated results yet.** The uncompressed baseline is being checked first. See `docs/AUDIT.md` and `docs/CLAIMS.md`.
+**Status: one verified 60-question pilot; coupling showed no benefit.** See `docs/PILOT_RESULTS.md`, `docs/CLAIMS.md` and `docs/AUDIT.md`.
+The pilot is too small for general claims.
 
 ## Method
 1. **Stage 1** compresses the context with LLMLingua-2 (`microsoft/llmlingua-2-xlm-roberta-large-meetingbank`) or ECA-HC, an extractive sentence selector.
@@ -20,7 +21,12 @@ CPU tests (the notebook also runs the main checks):
 pip install -e ".[test]"
 pytest
 ```
+Check the saved results against the dataset and the gates in `configs/gates.yaml`, then apply the pilot rules:
+```
+python scripts/verify_results.py --rebuild results/pilot/pilot_coupling_97c7fa5.jsonl
+python scripts/analyze_pilot.py results/pilot/pilot_coupling_97c7fa5.jsonl
+```
 Result rows are only written on a CUDA GPU from a clean commit.
 
 ## Layout
-`src/tcc` code, `scripts` entry points, `configs` run settings, `tests` checks, `archive` the Colab notebook.
+`src/tcc` code, `scripts` entry points, `configs` run settings, `tests` checks, `results` verified outputs, `archive` the Colab notebook.

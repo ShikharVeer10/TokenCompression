@@ -54,8 +54,14 @@ if work:
     if any(c.stage1 == "llmlingua2" for c in conds):
         from tcc.stage1.llmlingua2 import LLMLingua2
         lingua = LLMLingua2(cfg["llmlingua_device"])
-    for it, refs, c in work[:1] * cfg["warmup_runs"]:
-        make_row(c, it, refs, model, tok, lingua, 8)  # discarded
+    first = {}
+    for job in work:
+        first.setdefault(job[2].name, job)
+    for it, refs, c in list(first.values()) * cfg["warmup_runs"]:  # every condition, discarded
+        try:
+            make_row(c, it, refs, model, tok, lingua, 8)
+        except torch.cuda.OutOfMemoryError:
+            torch.cuda.empty_cache()  # the timed run records it
     start = time.time()
     for n, (it, refs, c) in enumerate(work, 1):
         try:
@@ -64,5 +70,5 @@ if work:
             torch.cuda.empty_cache()
             row = {"status": "oom", "error": str(e), "dataset": it.dataset, "example_id": it.example_id, "condition": c.name,
                    "context_sha256": it.context_sha256, "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}
-        write_jsonl_row(out, {**prov, **row})
+        write_jsonl_row(out, {**prov, "warmup_runs_per_condition": cfg["warmup_runs"], **row})
         print(f"{n}/{len(work)} {it.dataset} {c.name} {row['status']} {row.get('metrics')} {row.get('prediction', '')[:80]!r} | {(time.time() - start) / n * (len(work) - n) / 60:.0f} min left")
