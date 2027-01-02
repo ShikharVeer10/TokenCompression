@@ -4,7 +4,7 @@ import pytest
 import torch
 
 import tcc.generate as G
-from tcc.generate import Eviction, generate
+from tcc.generate import Eviction, generate, generate_many
 from tcc.stage2 import analytic_kv_bytes, compute_snapkv_scores
 
 
@@ -91,3 +91,40 @@ def test_non_finite_logits_raise(model):
     bad.lm_head.weight.data.fill_(float("nan"))
     with pytest.raises(FloatingPointError):
         generate(bad, ids(40), 2, [])
+
+
+def test_shared_prefill_equals_separate_runs(model):
+    x, prior = ids(150, 7), torch.rand(150).clamp_min(0.05)
+    evs = [None, Eviction(60), Eviction(40), Eviction(60, gamma=0.5, prior=prior), Eviction(60, method="h2o"),
+           Eviction(60, method="streaming"), Eviction(500), None]
+    for ev, got in zip(evs, generate_many(model, x, 12, [], evs), strict=True):
+        want = generate(model, x, 12, [], ev)
+        assert (got.token_ids, got.kept_indices_sha256, got.prompt_kv_bytes, got.final_cache_tokens, got.first_top5) == (
+            want.token_ids, want.kept_indices_sha256, want.prompt_kv_bytes, want.final_cache_tokens, want.first_top5)
+
+
+def test_streaming_keeps_first_four_and_most_recent(model):
+    out = generate(model, ids(100), 2, [], Eviction(40, method="streaming"))
+    assert all(k.tolist() == [*range(4), *range(64, 100)] for row in out.kept_indices for k in row)
+
+
+@pytest.mark.parametrize("n", [90, 300])  # below and above one scoring chunk
+def test_h2o_matches_official_rule_on_true_attention(model, n):
+    x, budget = ids(n, 5), 40
+    eager = copy.deepcopy(model)
+    eager.set_attn_implementation("eager")
+    with torch.inference_mode():
+        att = eager(x, output_attentions=True).attentions
+    out = generate(model, x, 1, [], Eviction(budget, method="h2o"))
+    for a, kept in zip(att, out.kept_indices, strict=True):
+        # official: score = attn.sum(0).sum(1); keep top hh_size before the recent part, plus the recent part
+        score = a.view(2, 4, n, n).mean(1).sum(1)
+        top = score[:, : n - 20].topk(20).indices.sort().values
+        want = torch.cat([top, torch.arange(n - 20, n).expand(2, 20)], 1)
+        assert torch.equal(kept, want)
+
+
+def test_eviction_settings_are_validated():
+    for bad in (dict(method="x"), dict(method="h2o", gamma=0.5)):
+        with pytest.raises(ValueError):
+            Eviction(40, **bad)

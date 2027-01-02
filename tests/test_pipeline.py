@@ -6,9 +6,9 @@ import pytest
 import torch
 
 from tcc.data.longbench import InferenceInput, load_longbench
-from tcc.pipeline import Condition, run_condition
+from tcc.pipeline import Condition, run_condition, run_group
 from tcc.prompting import build_prompt
-from tcc.runner import make_row, provenance
+from tcc.runner import make_row, make_rows, provenance
 
 CTX = " ".join(f"Item {i} in zone {i % 7} used {i * 3} MB on host-{i}." for i in range(25))
 ITEM = InferenceInput("hotpotqa", "x1", CTX, "Which host is in zone 3?")
@@ -54,9 +54,19 @@ def test_coupled_and_decoupled_differ_only_in_prior(model, tokenizer):
     assert d.generation.kept_indices_sha256 != c.generation.kept_indices_sha256
 
 
+def test_group_rows_equal_single_rows(model, tokenizer):
+    group = [*CONDS[1:5], Condition("h", "ecahc", 0.5, 200, evictor="h2o"), Condition("st", "ecahc", 0.5, 200, evictor="streaming")]
+    timed = {"stage1_ms", "ttft_ms", "evict_ms", "decode_ms", "timestamp_utc", "conditions_sharing_prefill"}
+    for c, got in zip(group, make_rows(group, ITEM, ["host-3"], model, tokenizer, max_new_tokens=6), strict=True):
+        want = make_row(c, ITEM, ["host-3"], model, tokenizer, max_new_tokens=6)
+        assert {k: v for k, v in got.items() if k not in timed} == {k: v for k, v in want.items() if k not in timed}
+    with pytest.raises(ValueError, match="share Stage 1"):
+        run_group(CONDS[:2], ITEM, model, tokenizer)
+
+
 def test_invalid_conditions_raise():
     for bad in (dict(stage1="ecahc"), dict(stage1="ecahc", retention=0.5, kv_budget=99, gamma=0.5),
-                dict(kv_budget=99, gamma=0.5, prior="stage1"), dict(stage1="nope", retention=0.5)):
+                dict(kv_budget=99, gamma=0.5, prior="stage1"), dict(stage1="nope", retention=0.5), dict(evictor="h2o"), dict(kv_budget=99, evictor="nope")):
         with pytest.raises(ValueError):
             Condition("bad", **bad)
 

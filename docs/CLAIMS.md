@@ -34,7 +34,7 @@ Printed by `verify_results.py`. Thresholds were not changed.
 ## Still open (need a GPU run or a decision)
 
 - One model, one KV budget, one retention, one gamma, 60 questions.
-- No other published eviction method or question-aware compressor was run.
+- H2O, StreamingLLM and LongLLMLingua are implemented and tested on CPU, but have no GPU results yet (`docs/MAIN_RUN.md`).
 - SnapKV index overlap with the official code is checked on synthetic tensors only.
 - Kept cache positions are stored as a hash, so the size of the change caused by coupling is unknown.
 - No licence file: the authors must choose one.

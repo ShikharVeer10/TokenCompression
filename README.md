@@ -26,6 +26,13 @@ Check the saved results against the dataset and the gates in `configs/gates.yaml
 python scripts/verify_results.py --rebuild results/pilot/pilot_coupling_97c7fa5.jsonl
 python scripts/analyze_pilot.py results/pilot/pilot_coupling_97c7fa5.jsonl
 ```
+Main run (GPU, rules in `docs/MAIN_RUN.md`). First a check on used questions, then the run, which can be stopped and resumed:
+```
+python scripts/run_benchmark.py --config configs/main_qwen.yaml --smoke 1 --out /content/smoke.jsonl
+python scripts/run_benchmark.py --config configs/main_qwen.yaml --all --out /content/main_qwen.jsonl
+python scripts/verify_results.py --rebuild /content/main_qwen.jsonl
+python scripts/analyze_pilot.py --config configs/main_qwen.yaml /content/main_qwen.jsonl
+```
 Result rows are only written on a CUDA GPU from a clean commit.
 
 ## Layout

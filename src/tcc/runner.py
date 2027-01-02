@@ -14,7 +14,7 @@ import torch
 
 from tcc.data.longbench import METRIC, REVISION, InferenceInput
 from tcc.eval.metrics import score
-from tcc.pipeline import Condition, run_condition
+from tcc.pipeline import Condition, run_group
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -46,13 +46,22 @@ def provenance(model_id: str, model_revision: str, precision: str, config: dict,
 
 
 def make_row(cond: Condition, item: InferenceInput, references: Sequence[str], model, tokenizer, llmlingua=None,
-             max_new_tokens: int | None = None) -> dict:
+             max_new_tokens: int | None = None, longllmlingua=None) -> dict:
+    return make_rows([cond], item, references, model, tokenizer, llmlingua, max_new_tokens, longllmlingua)[0]
+
+
+def make_rows(conds: Sequence[Condition], item: InferenceInput, references: Sequence[str], model, tokenizer,
+              llmlingua=None, max_new_tokens: int | None = None, longllmlingua=None) -> list:
+    """One row per condition. Conditions must share Stage 1; peak_vram_bytes is the peak of the whole group."""
     if model.device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    out = run_condition(cond, item, model, tokenizer, llmlingua, max_new_tokens)
-    g = out.generation
+    outs = run_group(conds, item, model, tokenizer, llmlingua, max_new_tokens, longllmlingua)
     peak = torch.cuda.max_memory_allocated() if model.device.type == "cuda" else None
-    metric = METRIC[item.dataset]
+    return [_row(c, item, references, model, tokenizer, o, peak, len(conds)) for c, o in zip(conds, outs)]
+
+
+def _row(cond, item, references, model, tokenizer, out, peak, shared) -> dict:
+    g, metric = out.generation, METRIC[item.dataset]
     layers, heads = model.config.num_hidden_layers, model.config.num_key_value_heads
     return {
         "dataset": item.dataset, "example_id": item.example_id, "condition": cond.name,
@@ -68,7 +77,8 @@ def make_row(cond: Condition, item: InferenceInput, references: Sequence[str], m
         "first_top5": g.first_top5, "prediction": out.prediction, "references": list(references),
         "metrics": {metric: score(metric, out.prediction, references)},
         "stage1_ms": out.stage1_ms, "ttft_ms": g.ttft_ms, "evict_ms": g.evict_ms, "decode_ms": g.decode_ms,
-        "peak_vram_bytes": peak, "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "peak_vram_bytes": peak, "conditions_sharing_prefill": shared,
+        "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
 
 

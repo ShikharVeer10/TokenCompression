@@ -1,0 +1,49 @@
+# Second model. Same settings as main_qwen.yaml (checked by a test). Needs a Hugging Face login with access to this model.
+model: meta-llama/Llama-3.1-8B-Instruct
+model_revision: 0e9e39f249a16976918f6564b8830bc894c89659
+precision: nf4-fp16
+llmlingua_device: cuda
+seed: 13
+warmup_runs: 3
+datasets: [qasper, hotpotqa, multifieldqa_en]
+exclude: results/pilot/pilot_coupling_97c7fa5.jsonl
+conditions:
+  - {name: full}
+  - {name: snapkv_256, kv_budget: 256}
+  - {name: snapkv_512, kv_budget: 512}
+  - {name: snapkv_1024, kv_budget: 1024}
+  - {name: h2o_512, kv_budget: 512, evictor: h2o}
+  - {name: streaming_512, kv_budget: 512, evictor: streaming}
+  - {name: llmlingua2, stage1: llmlingua2, retention: 0.6}
+  - {name: decoupled_256, stage1: llmlingua2, retention: 0.6, kv_budget: 256}
+  - {name: decoupled_512, stage1: llmlingua2, retention: 0.6, kv_budget: 512}
+  - {name: decoupled_1024, stage1: llmlingua2, retention: 0.6, kv_budget: 1024}
+  - {name: coupled_512, stage1: llmlingua2, retention: 0.6, kv_budget: 512, gamma: 0.2, prior: stage1}
+  - {name: shuffled_512, stage1: llmlingua2, retention: 0.6, kv_budget: 512, gamma: 0.2, prior: shuffled, seed: 13}
+  - {name: longllmlingua, stage1: longllmlingua, retention: 0.6}
+  - {name: longllmlingua_snapkv_512, stage1: longllmlingua, retention: 0.6, kv_budget: 512}
+  - {name: ecahc, stage1: ecahc, retention: 0.6}
+  - {name: ecahc_snapkv_256, stage1: ecahc, retention: 0.6, kv_budget: 256}
+  - {name: ecahc_snapkv_512, stage1: ecahc, retention: 0.6, kv_budget: 512}
+  - {name: ecahc_snapkv_1024, stage1: ecahc, retention: 0.6, kv_budget: 1024}
+  - {name: random_snapkv_512, stage1: random, retention: 0.6, kv_budget: 512, seed: 13}
+# Holm correction covers the primary list only. Everything else is descriptive.
+primary:
+  - [decoupled_512, snapkv_512]
+  - [longllmlingua_snapkv_512, snapkv_512]
+  - [ecahc_snapkv_512, snapkv_512]
+  - [ecahc_snapkv_512, random_snapkv_512]
+  - [coupled_512, decoupled_512]
+secondary:
+  - [coupled_512, shuffled_512]
+  - [ecahc_snapkv_512, longllmlingua_snapkv_512]
+  - [ecahc_snapkv_512, decoupled_512]
+  - [h2o_512, snapkv_512]
+  - [streaming_512, snapkv_512]
+  - [decoupled_256, snapkv_256]
+  - [decoupled_1024, snapkv_1024]
+  - [ecahc_snapkv_256, snapkv_256]
+  - [ecahc_snapkv_1024, snapkv_1024]
+  - [ecahc, longllmlingua]
+  - [ecahc, llmlingua2]
+  - [snapkv_512, full]

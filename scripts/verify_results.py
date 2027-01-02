@@ -1,7 +1,7 @@
 """Recompute every metric and check every row against the original dataset. Exits 1 on any mismatch.
 
 Also reports the acceptance gates in configs/gates.yaml. A failed gate is printed, never hidden or relaxed.
---rebuild needs the tokenizer: it decodes the saved tokens and rebuilds every prompt that does not need LLMLingua-2.
+--rebuild needs the tokenizer: it decodes the saved tokens and rebuilds every prompt that does not need a compression model.
 """
 import argparse
 import sys
@@ -51,7 +51,7 @@ def rebuild(r, item, tok):
         return []
     bad = [] if tok.decode(r["token_ids"], skip_special_tokens=True) == r["prediction"] else ["decoded answer"]
     cond = Condition(**r["condition_spec"])
-    if cond.stage1 != "llmlingua2":
+    if cond.stage1 not in ("llmlingua2", "longllmlingua"):
         text = run_stage1(cond, item, tok).text
         p = build_prompt(tok, item.dataset, text, item.question)
         if (sha(text), sha(p.text), len(p.input_ids)) != (r["stage1_sha256"], r["prompt_sha256"], r["prompt_tokens"]):
